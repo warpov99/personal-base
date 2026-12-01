@@ -4,12 +4,12 @@
 
 ## Быстрый старт в новом чате
 
-1. Дайте агенту ссылку на этот репозиторий и номер промта (`01` / `02` / `03`).
-2. Агент клонирует репозиторий и читает нужный файл:
-   `git clone https://github.com/warpov99/personal-base.git`
-3. Если для задачи нужен вход на сайт, агент запускает
-   `secrets.ps1 unlock` — вы вводите парольную фразу в отдельном окне.
-   Пароли не попадают в чат и в git.
+1. Дайте агенту только ссылку на репозиторий:
+   `https://github.com/warpov99/personal-base`
+2. Агент читает `AGENTS.md` → `00_START_HERE_Agent.txt`, клонирует репозиторий
+   и спрашивает сценарий: `01` математика, `02` английский, `03` отчёт по ПК.
+3. Вы называете сценарий и парольную фразу — в чате или в отдельном окне,
+   которое агент откроет. Пароли при этом не попадают в git.
 
 Стартовый промт для агента: `00_START_HERE_Agent.txt`.
 
@@ -49,6 +49,15 @@ powershell -ExecutionPolicy Bypass -File .\secrets.ps1 list     # имена п�
 powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_PASSWORD
 powershell -ExecutionPolicy Bypass -File .\secrets.ps1 wipe     # стереть открытый файл
 ```
+
+Агенту можно передать фразу прямо в чате — тогда без окна:
+
+```powershell
+'ФРАЗА' | powershell -NoProfile -ExecutionPolicy Bypass -File .\secrets.ps1 unlock -PassphraseFromStdin
+```
+
+В этом случае фраза остаётся в логе чата: так проще, но чуть менее приватно.
+Вариант с окном — для тех, кто не хочет писать фразу агенту.
 
 `unlock` и `lock` открывают отдельное окно PowerShell: фраза вводится там,
 поэтому не попадает ни в историю команд, ни в лог агента.

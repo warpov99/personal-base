@@ -12,6 +12,7 @@
 #   .\secrets.ps1 init              создать ~\.secrets\secrets.env из шаблона
 #   .\secrets.ps1 lock              спросить фразу в отдельном окне, зашифровать, стереть открытый файл
 #   .\secrets.ps1 unlock            спросить фразу в отдельном окне, расшифровать
+#   .\secrets.ps1 unlock -PassphraseFromStdin   взять фразу из stdin (для агента в чате)
 #   .\secrets.ps1 list              напечатать только ИМЕНА переменных
 #   .\secrets.ps1 get NAME          напечатать одно значение (при необходимости сам вызывает unlock)
 #   .\secrets.ps1 wipe              удалить расшифрованный файл (с затиранием)
@@ -28,7 +29,12 @@ param(
     [string]$Action = 'status',
 
     [Parameter(Position = 1)]
-    [string]$Name
+    [string]$Name,
+
+    # Фразу можно передать через stdin вместо отдельного окна:
+    #   "фраза" | powershell -ExecutionPolicy Bypass -File .\secrets.ps1 unlock -PassphraseFromStdin
+    # Внимание: в этом случае фраза остаётся в истории команд/логе чата.
+    [switch]$PassphraseFromStdin
 )
 
 $ErrorActionPreference = 'Stop'
@@ -207,35 +213,52 @@ function Read-NewPassphrase {
     }
 }
 
+function Invoke-Crypto {
+    param([string]$Mode, [string]$Passphrase)
+
+    switch ($Mode) {
+        'lock' {
+            if (-not (Test-Path $PlainFile)) { throw "Нет открытого файла: $PlainFile" }
+            $plainText = [IO.File]::ReadAllText($PlainFile, [Text.Encoding]::UTF8)
+            if (-not $plainText.Trim()) { throw 'Файл секретов пуст.' }
+            [byte[]]$blob = Protect-SecretBytes ([Text.Encoding]::UTF8.GetBytes($plainText)) $Passphrase
+            $tmp = "$EncFile.tmp"
+            [IO.File]::WriteAllBytes($tmp, $blob)
+            Move-Item -LiteralPath $tmp -Destination $EncFile -Force
+            Remove-PlaintextFile | Out-Null
+        }
+        'unlock' {
+            if (-not (Test-Path $EncFile)) { throw "Нет зашифрованного файла: $EncFile" }
+            [byte[]]$data  = [IO.File]::ReadAllBytes($EncFile)
+            [byte[]]$plain = Unprotect-SecretBytes $data $Passphrase
+            New-Item -ItemType Directory -Force -Path $SecretDir | Out-Null
+            Write-Utf8NoBom $PlainFile ([Text.Encoding]::UTF8.GetString($plain))
+        }
+        default { throw "Неизвестный режим: $Mode" }
+    }
+}
+
+function Read-StdinPassphrase {
+    if (-not [Console]::IsInputRedirected) {
+        throw 'Фраза не передана. Либо запустите без -PassphraseFromStdin (откроется окно), либо передайте фразу через stdin.'
+    }
+    $line = [Console]::In.ReadLine()
+    if (-not $line) { throw 'Пустая парольная фраза.' }
+    return $line
+}
+
 if ($Action -eq 'worker') {
     try {
-        switch ($Name) {
-            'lock' {
-                if (-not (Test-Path $PlainFile)) { throw "Нет открытого файла: $PlainFile" }
-                $pass      = Read-NewPassphrase
-                $plainText = [IO.File]::ReadAllText($PlainFile, [Text.Encoding]::UTF8)
-                if (-not $plainText.Trim()) { throw 'Файл секретов пуст.' }
-                [byte[]]$blob = Protect-SecretBytes ([Text.Encoding]::UTF8.GetBytes($plainText)) (ConvertTo-PlainText $pass)
-                $tmp = "$EncFile.tmp"
-                [IO.File]::WriteAllBytes($tmp, $blob)
-                Move-Item -LiteralPath $tmp -Destination $EncFile -Force
-                Remove-PlaintextFile | Out-Null
-                Write-Host ''
-                Write-Host "Готово: $EncFile ($($blob.Length) байт)" -ForegroundColor Green
-                Write-Host 'Открытый файл стёрт.' -ForegroundColor Green
-            }
-            'unlock' {
-                if (-not (Test-Path $EncFile)) { throw "Нет зашифрованного файла: $EncFile" }
-                [byte[]]$data = [IO.File]::ReadAllBytes($EncFile)
-                $pass = Read-Host -AsSecureString 'Парольная фраза'
-                [byte[]]$plain = Unprotect-SecretBytes $data (ConvertTo-PlainText $pass)
-                New-Item -ItemType Directory -Force -Path $SecretDir | Out-Null
-                Write-Utf8NoBom $PlainFile ([Text.Encoding]::UTF8.GetString($plain))
-                Write-Host ''
-                Write-Host "Расшифровано: $PlainFile" -ForegroundColor Green
-                Write-Host 'После работы выполните: .\secrets.ps1 wipe' -ForegroundColor Yellow
-            }
-            default { throw "Неизвестный режим worker: $Name" }
+        $pass = if ($Name -eq 'lock') { Read-NewPassphrase } else { Read-Host -AsSecureString 'Парольная фраза' }
+        Invoke-Crypto $Name (ConvertTo-PlainText $pass)
+        Write-Host ''
+        if ($Name -eq 'lock') {
+            Write-Host "Готово: $EncFile" -ForegroundColor Green
+            Write-Host 'Открытый файл стёрт.' -ForegroundColor Green
+        }
+        else {
+            Write-Host "Расшифровано: $PlainFile" -ForegroundColor Green
+            Write-Host 'После работы выполните: .\secrets.ps1 wipe' -ForegroundColor Yellow
         }
         Start-Sleep -Milliseconds 1200
         exit 0
@@ -290,7 +313,8 @@ switch ($Action) {
         if (-not (Test-Path $PlainFile)) {
             throw "Нет открытого файла: $PlainFile. Сначала .\secrets.ps1 init"
         }
-        Invoke-Worker 'lock'
+        if ($PassphraseFromStdin) { Invoke-Crypto 'lock' (Read-StdinPassphrase) }
+        else { Invoke-Worker 'lock' }
         "Зашифровано: $EncFile"
     }
 
@@ -298,12 +322,16 @@ switch ($Action) {
         if (-not (Test-Path $EncFile)) {
             throw "Нет зашифрованного файла: $EncFile. Сначала .\secrets.ps1 lock"
         }
-        Invoke-Worker 'unlock'
+        if ($PassphraseFromStdin) { Invoke-Crypto 'unlock' (Read-StdinPassphrase) }
+        else { Invoke-Worker 'unlock' }
         "Открыто: $PlainFile"
     }
 
     'list' {
-        if (-not (Test-Path $PlainFile)) { Invoke-Worker 'unlock' }
+        if (-not (Test-Path $PlainFile)) {
+            if ($PassphraseFromStdin) { Invoke-Crypto 'unlock' (Read-StdinPassphrase) }
+            else { Invoke-Worker 'unlock' }
+        }
         if (-not (Test-Path $PlainFile)) { throw "Не удалось открыть $PlainFile" }
         Get-Content -LiteralPath $PlainFile -Encoding UTF8 |
             Where-Object { $_ -match '^\s*[A-Za-z_][A-Za-z0-9_]*\s*=' } |
@@ -312,7 +340,10 @@ switch ($Action) {
 
     'get' {
         if (-not $Name) { throw 'Использование: .\secrets.ps1 get NAME' }
-        if (-not (Test-Path $PlainFile)) { Invoke-Worker 'unlock' }
+        if (-not (Test-Path $PlainFile)) {
+            if ($PassphraseFromStdin) { Invoke-Crypto 'unlock' (Read-StdinPassphrase) }
+            else { Invoke-Worker 'unlock' }
+        }
         if (-not (Test-Path $PlainFile)) { throw "Не удалось открыть $PlainFile" }
         Read-VarValue $Name
     }
