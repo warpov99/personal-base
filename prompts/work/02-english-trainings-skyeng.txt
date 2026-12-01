@@ -8,10 +8,18 @@ Skyeng English trainings automatically:
   - "Грамматика"              -> solve from captured API answers;
   - "Фонетика"                -> SKIP entirely.
 It runs through the in-app browser, bypasses the TTS "no English voice"
-screen, and reads correct grammar answers from XHR responses.
+screen and the microphone gate, and reads correct grammar answers from XHR.
+
 Русский: промт для авто-прохождения тренировок английского в Skyeng
 (повторение, слова по 6, грамматика; фонетику пропускаем).
 Keep this file in English: many models follow English instructions better.
+
+VERIFIED / NOT VERIFIED
+- Verified in a real run: password login, review, 6-word trainings, TTS bypass,
+  microphone bypass, skip loops, card selection, closing a training.
+- NOT verified: "Грамматика" (no grammar cards appeared in that run).
+  Sections marked [UNVERIFIED] are best-effort. If grammar behaves differently,
+  report the deviation instead of inventing answers.
 ======================================================================
 
 You are controlling Skyeng through the in-app OpenCode browser. Continue automatically and minimize token usage. Do not ask for confirmation between individual actions. Work until all relevant trainings are complete or a real blocker remains.
@@ -22,7 +30,7 @@ Process trainings in this order:
 
 1. "Вспомнить всё" / "Повторение".
 2. Every "Изучение • 6 слов" training, one by one from top to bottom.
-3. Every "Грамматика" training automatically.
+3. Every "Грамматика" training automatically. [UNVERIFIED]
 4. Skip every "Фонетика" training.
 
 Do not solve or open phonetics. Do not spend time solving vocabulary answers manually.
@@ -32,54 +40,123 @@ IMPORTANT RULES FOR EACH TRAINING TYPE
 1. "Вспомнить всё" / review
 
 - Open the card and press "Начать".
-- Press the X/skip control, usually labeled "Пропустить верхнее", repeatedly for every word.
+- Skip every word by pressing "Пропустить верхнее" (see SKIP LOOPS below).
 - Do not answer the words manually.
-- When the screen says "Попробуешь снова?", press "Нет, смотреть результаты".
-- Wait for the results screen, then press the X/close button to return to the training list.
+- After the last word the skip button disappears and the body may be empty for
+  a moment. Do NOT treat that as a failure: wait for the text
+  "Попробуешь снова?" to appear, then press "Нет, смотреть результаты".
+- Wait for the results screen, then close the training.
+- Review results normally show 0%. That is expected with the "skip everything"
+  strategy: do not reopen the training and do not try to improve the score.
 
 2. "Изучение • 6 слов"
 
 - Open the card and press "Начать".
-- On the word introduction cards, press the right arrow with aria-label "Следующее слово" until the last card (6/6).
-- Then press "Запомнил(а)".
-- In the exercises, press "Не помню" whenever it appears. If an X or another skip button appears, press it.
-- Continue skipping until the screen reaches "Результаты".
+- The TTS screen ("Нет английского голоса...") appears AFTER "Начать", not in
+  the list. Inject the TTS shim there (see TTS BYPASS), click "Проверить снова";
+  the training starts at card 1/6. No page reload is needed at this step.
+- On the introduction cards, press the right arrow with aria-label
+  "Следующее слово" until the last card (6/6). Then press "Запомнил(а)".
+- In the exercises press "Не помню" whenever it appears; if an X or another
+  skip control appears, press it.
+- There are MORE than six exercises: "Не помню" may be needed ~30 times.
+  Run the skip loop until the text "Результаты" appears, not for exactly
+  6 presses.
 - Do not manually solve the vocabulary exercises.
-- Press the X/close button to exit the completed training and return to the list.
-- Repeat for the next 6-word card.
+- Close the completed training and return to the list.
 
-3. "Грамматика"
+3. "Грамматика" [UNVERIFIED]
 
 - Open the card and press "Начать".
 - Solve all text grammar exercises automatically.
 - Use the answer data captured from the training response; do not guess answers.
 - Continue until "общий результат" appears, then press "Завершить".
-- Grammar task types and answer rules:
+- Grammar task types and answer rules (from the design, not yet confirmed live):
   - grammar_select: click the variant whose id equals task.rightVariantId.
   - grammar_spelling_fill_the_gap: use task.rightVariants[0].text only. Do not join all rightVariants.
   - grammar_reorder_words: sort task.shuffledWords by order and click each word in that order.
-- For text inputs, use the native HTMLInputElement value setter and dispatch an input event.
+- For text inputs, use the native HTMLInputElement value setter and dispatch
+  both input and change events (same helper as the login form).
 - Submit with the answer button or aria-label "Отправить" / text "Проверить". Then wait for "Дальше" and click it.
 - Every 5 exercises there may be a section screen with "Продолжить". Click it automatically.
 - If "общий результат" appears, the training is complete.
 
-BROWSER WORKFLOW
+SKIP LOOPS (page-side, not agent-side)
 
-- First call tools.browser.tabs.list() and use the exact returned tabID.
-- If there is no tab, open https://avatar.skyeng.ru/student/trainings.
-- If redirected to login, wait for the user to log in, then continue.
-- Training cards are article elements. Find them with:
-  document.querySelectorAll('article')
-- Open a card with:
-  document.querySelectorAll('article')[index].querySelector('button.open').click()
-- Use browser.wait and polling of document.body.innerText.
-- Never use fixed sleeps. Do not create promises that never settle.
-- Do not repeat a click or submission blindly after a timeout. Inspect the current page first.
-- After a full page reload, reinject all required page shims.
+Never use fixed sleeps in the agent runner. A skip button accepts roughly ONE
+click per 400-500 ms: with rapid agent-side clicks only ~13 of 45 presses
+landed. Instead run ONE async loop inside the page, wait for its result, then
+read the screen.
+
+Start the loop (works for "Пропустить верхнее", "Пропустить" and "Не помню"):
+
+window.__skipLoop = { done: false, clicks: 0, text: '' };
+(async () => {
+  const re = /Пропустить верхнее|Пропустить|Не помню/i;
+  let idle = 0;
+  for (let i = 0; i < 600; i++) {
+    const btn = [...document.querySelectorAll('button')].find(b =>
+      re.test(((b.innerText || '').trim()) || (b.getAttribute('aria-label') || '')));
+    const body = document.body.innerText || '';
+    if (/Результаты|Попробуешь снова/.test(body)) break;
+    if (btn) { btn.click(); window.__skipLoop.clicks++; idle = 0; }
+    else { idle++; if (idle > 20) break; }
+    await new Promise(r => setTimeout(r, 450));
+  }
+  window.__skipLoop.text = (document.body.innerText || '').slice(0, 500);
+  window.__skipLoop.done = true;
+})();
+
+Then poll window.__skipLoop until done === true (or until the screen shows
+"Результаты" / "Попробуешь снова") and read window.__skipLoop.text.
+Cap one loop at ~4 minutes; if it ends early, inspect the page before restarting.
+
+PAGE TRANSITIONS
+
+- During navigation the body may contain almost nothing (sometimes only the
+  "Открыть поддержку" button). This is normal, not an error and not the end of
+  the training.
+- Poll document.body.innerText until it contains real content (up to ~15 s)
+  instead of failing, closing the card, or restarting the training.
+- Only report a blocker if the body stays empty or unchanged for a longer
+  period after several polls.
+
+CARD LIST
+
+- The list becomes stale after a training finishes: the completed card may
+  still be present in the DOM.
+- Before choosing the next card: reload the page or scroll the list, then
+  re-query articles. Otherwise you may open the card you just completed.
+- Select cards by their title text, NOT by index. After each re-render the
+  indices shift (review was [0], after it "Изучение" became [1], then [0]
+  disappeared).
+
+const cards = [...document.querySelectorAll('article')];
+const card = cards.find(a => (a.innerText || '').includes('Изучение'));
+const openBtn = card && (card.querySelector('button.open') || card.querySelector('button'));
+if (openBtn) openBtn.click();
+
+- Header counters like "Изучить 6 / Повторить 27" do NOT reflect progress: they
+  stay the same after completion. Do not use them as an indicator; use the
+  article list and the results screens.
+
+- "Фонетика" cards may be duplicated (e.g. ten identical "Фонетика • 16%"
+  entries). This is normal: skip all of them. Do not try to deduplicate.
+
+CLOSING A TRAINING
+
+The close button is labeled differently depending on the screen. Find it by
+aria-label with a regex instead of exact text:
+
+/Закрыть тренировку|Выйти из тренировки/
 
 TTS BYPASS
 
-If the page says "Нет английского голоса для озвучки", inject this shim, dispatch voiceschanged, and click "Проверить снова":
+If the page says "Нет английского голоса для озвучки", inject this shim,
+dispatch voiceschanged, and click "Проверить снова". This screen appears after
+"Начать" on the 6-word intro; after "Проверить снова" the training starts at
+card 1/6. The shim lives only inside the SPA: after a FULL page reload
+(including returning to the list in some cases) it must be injected again.
 
 (() => {
   const s = speechSynthesis;
@@ -126,16 +203,62 @@ If the page says "Нет английского голоса для озвучк
 
 MICROPHONE SCREEN
 
-If a vocabulary or review training says:
-"Чтобы распознавать речь, разрешите доступ к микрофону..."
+If a training says "Чтобы распознавать речь, разрешите доступ к микрофону...",
+install this shim (it fakes permission, a silent MediaStream and
+SpeechRecognition):
 
-- Do not ask the user to speak.
-- First try the existing page-level SpeechRecognition/microphone shim from the session.
-- If the training still cannot start, close it and continue with the next card instead of stopping all work.
+(() => {
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      const orig = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = (d) => {
+        if (d && /microphone|camera/i.test(d.name || '')) {
+          return Promise.resolve({ state: 'granted', onchange: null,
+            addEventListener(){}, removeEventListener(){}, dispatchEvent(){ return true; } });
+        }
+        return orig(d);
+      };
+    }
+  } catch(e) {}
+  try {
+    const md = navigator.mediaDevices || (navigator.mediaDevices = {});
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const dest = ctx.createMediaStreamDestination();
+    const osc = ctx.createOscillator();
+    osc.connect(dest);
+    try { osc.start(); } catch(e) {}
+    md.getUserMedia = async () => dest.stream;
+    md.enumerateDevices = async () => ([{ deviceId: 'default', groupId: 'default',
+      kind: 'audioinput', label: 'Microphone' }]);
+  } catch(e) {}
+  try {
+    class FakeSR {
+      constructor(){ this.continuous = true; this.interimResults = false; this.lang = 'en-US'; }
+      start(){} stop(){} abort(){} addEventListener(){} removeEventListener(){}
+    }
+    window.SpeechRecognition = window.SpeechRecognition || FakeSR;
+    window.webkitSpeechRecognition = window.webkitSpeechRecognition || FakeSR;
+  } catch(e) {}
+  window.__micShim = true;
+  return true;
+})()
 
-XHR ANSWER CAPTURE FOR GRAMMAR
+CRITICAL ORDER for the microphone gate: the gate checks the permission ONCE,
+when the training component initializes. Installing the shim and waiting does
+nothing: the screen stays data-state="denied". Correct order:
 
-Install this hook after entering a grammar training and before submitting the first answer:
+1. Inject the shim above.
+2. Leave the training (close it) and open the card again — an SPA transition,
+   NOT a full page reload, so the shim survives.
+3. The gate now sees the faked permission and the training starts.
+
+If a full reload happens, inject the shim again before reopening the card.
+Verify with: document.querySelector('[data-state]')?.getAttribute('data-state')
+
+XHR ANSWER CAPTURE FOR GRAMMAR [UNVERIFIED]
+
+Install this hook after entering a grammar training and before submitting the
+first answer:
 
 (() => {
   window.__cap = [];
@@ -169,6 +292,41 @@ const json = JSON.parse(last.body);
 const next = json.data.typeData.nextTrainingData;
 const task = next.data.task;
 
+SIGN-IN FORM (precise selectors)
+
+- Switch the form to password mode: click a.js-send-otp-form-to-username-password
+  (text "Войти с помощью пароля").
+- After the click the form contains input[name="username"] and
+  input[name="password"], and a submit button with text "Войти".
+- The fields are Angular-controlled: assigning el.value = x does NOT work.
+  Use the native setter and fire input + change on EVERY field:
+
+function setNativeValue(el, v) {
+  const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  d.set.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+- After pressing "Войти" do NOT wait for the URL to change: the address may
+  stay on id.skyeng.ru/login?redirect=... for a while even though the trainings
+  are already open. Success is detected by content: body.innerText contains
+  "Тренировки" and article cards are present.
+
+BROWSER WORKFLOW
+
+- First call tools.browser.tabs.list() and use the exact returned tabID.
+- If there is no tab, open https://avatar.skyeng.ru/student/trainings.
+- If redirected to login, use the SIGN-IN FORM and ACCOUNT ACCESS sections.
+- Training cards are article elements. Find them with
+  document.querySelectorAll('article') and pick by title text (see CARD LIST).
+- Use browser.wait and polling of document.body.innerText.
+- Never use fixed sleeps in the agent runner; use the page-side loops above.
+- Do not repeat a click or submission blindly after a timeout. Inspect the
+  current page first.
+- After a full page reload, reinject all required page shims (TTS, mic).
+- Caps lock / Latin layout is irrelevant: all UI strings are matched by text.
+
 ERROR HANDLING
 
 - If "Произошла неизвестная ошибка, повторите попытку" appears, click "Повторить" once.
@@ -181,7 +339,7 @@ TOKEN-SAVING RULES
 - Use compact progress updates only after completing a whole training.
 - Do not print every word, click, or answer.
 - Run batches of up to 10 grammar exercises per browser execution.
-- For review and 6-word trainings, use skip buttons in loops.
+- For review and 6-word trainings, use page-side skip loops.
 - Continue automatically without asking for confirmation after each action.
 - Final response should be a short summary of completed, skipped, and blocked trainings.
 
@@ -201,14 +359,16 @@ secrets.enc; the passphrase is known only to the user.
 3. Read values:
      powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_LOGIN
      powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
-4. SIGN IN AT id.skyeng.ru WITH A PASSWORD:
-   a. click the blue "Войти с помощью пароля" link under the big
-      "Получить код" button (center of the screen, below the button);
-      the form switches to login + password;
-   b. type SKYENG_LOGIN into the "Телефон или почта" field;
-   c. type SKYENG_PASSWORD into the password field and submit;
-   d. do NOT press "Получить код" — it sends an SMS/one-time code;
-   e. do not use the VK or Yandex buttons unless the user asks.
+4. SIGN IN AT id.skyeng.ru:
+   a. click a.js-send-otp-form-to-username-password ("Войти с помощью пароля")
+      — the form switches to login + password;
+   b. fill input[name="username"] with SKYENG_LOGIN;
+   c. fill input[name="password"] with SKYENG_PASSWORD;
+   d. use the native value setter + input/change events (see SIGN-IN FORM);
+   e. click the button with text "Войти";
+   f. do NOT press "Получить код" (sends an SMS) and do not use VK/Yandex;
+   g. do not wait for the URL to change — wait for body.innerText to contain
+      "Тренировки" and for article cards.
    On captcha or 2FA, ask the user to sign in manually, then continue.
 5. Never print the password in replies, never save it to files, never commit it.
    When done, always run:
