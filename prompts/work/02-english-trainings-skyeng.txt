@@ -202,10 +202,11 @@ secrets.enc; the passphrase is known only to the user.
      powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_LOGIN
      powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
 4. SIGN IN AT id.skyeng.ru WITH A PASSWORD:
-   a. type SKYENG_LOGIN into the "Телефон или почта" field;
-   b. click the blue "Войти с помощью пароля" link under the big
+   a. click the blue "Войти с помощью пароля" link under the big
       "Получить код" button (center of the screen, below the button);
-   c. type SKYENG_PASSWORD into the field that appears and submit;
+      the form switches to login + password;
+   b. type SKYENG_LOGIN into the "Телефон или почта" field;
+   c. type SKYENG_PASSWORD into the password field and submit;
    d. do NOT press "Получить код" — it sends an SMS/one-time code;
    e. do not use the VK or Yandex buttons unless the user asks.
    On captcha or 2FA, ask the user to sign in manually, then continue.
