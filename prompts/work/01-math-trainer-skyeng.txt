@@ -631,23 +631,30 @@ function solveOrt(raw) {
   не повторять действия вслепую.
 
 ======================================================================
-ДОСТУП К АККАУНТУ (Skyeng)
+ДОСТУП К АККАУНТУ (Skyeng) — вход по паролю, не по коду
 ======================================================================
-Пароли в этом файле и в репозитории не хранятся. Они лежат зашифрованными
-в secrets.enc; парольную фразу вводит сам пользователь в отдельном окне.
+Пароли в этом файле и в репозитории не хранятся: они зашифрованы в
+secrets.enc. Парольная фраза есть только у пользователя.
 
-1. Открыть хранилище (если %USERPROFILE%\.secrets\secrets.env ещё нет):
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 unlock
-   Откроется отдельное окно — попроси пользователя ввести фразу и дождись
-   завершения процесса.
+1. Открыть хранилище (если %USERPROFILE%\.secrets\secrets.env ещё нет).
+   Вариант A — пользователь прислал фразу в чат:
+     'ФРАЗА' | powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock -PassphraseFromStdin
+   Вариант B — пользователь вводит фразу сам в отдельном окне:
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock
 2. Посмотреть имена переменных:
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 list
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 list
 3. Получить значения:
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_LOGIN
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_PASSWORD
-4. Вход выполняется на id.skyeng.ru. Капча или 2FA — попроси пользователя
-   войти вручную и продолжи после этого.
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_LOGIN
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
+4. ВХОД НА id.skyeng.ru — ТОЛЬКО ПО ПАРОЛЮ:
+   a. в поле «Телефон или почта» ввести логин из SKYENG_LOGIN;
+   b. нажать синюю ссылку «Войти с помощью пароля» под большой кнопкой
+      «Получить код» (на скриншоте — по центру, под кнопкой);
+   c. в появившемся поле ввести пароль из SKYENG_PASSWORD и подтвердить вход;
+   d. НЕ нажимать «Получить код» — это отправит SMS/код;
+   e. кнопки VK и Яндекс не использовать, если пользователь не просил.
+   Капча или 2FA — попроси пользователя войти вручную и продолжай после этого.
 5. Не печатать пароль в ответах, не сохранять в файлы, не коммитить.
    В конце работы обязательно:
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 wipe
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 wipe
 ======================================================================

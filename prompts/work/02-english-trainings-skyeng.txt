@@ -186,23 +186,30 @@ TOKEN-SAVING RULES
 - Final response should be a short summary of completed, skipped, and blocked trainings.
 
 ======================================================================
-ACCOUNT ACCESS (Skyeng)
+ACCOUNT ACCESS (Skyeng) — sign in with a password, not a code
 ======================================================================
 Passwords are not stored in this file or in the repo. They live encrypted in
-secrets.enc; the user types the passphrase in a separate console window.
+secrets.enc; the passphrase is known only to the user.
 
-1. Unlock the store (if %USERPROFILE%\.secrets\secrets.env does not exist yet):
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 unlock
-   A separate window opens: ask the user to type the passphrase there and wait
-   for the process to finish.
+1. Unlock the store (if %USERPROFILE%\.secrets\secrets.env does not exist yet).
+   Option A — the user sent the passphrase in chat:
+     'PASSPHRASE' | powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock -PassphraseFromStdin
+   Option B — the user types it in a separate window:
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock
 2. List variable names:
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 list
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 list
 3. Read values:
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_LOGIN
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_PASSWORD
-4. Login happens at id.skyeng.ru. On captcha or 2FA, ask the user to sign in
-   manually, then continue.
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_LOGIN
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
+4. SIGN IN AT id.skyeng.ru WITH A PASSWORD:
+   a. type SKYENG_LOGIN into the "Телефон или почта" field;
+   b. click the blue "Войти с помощью пароля" link under the big
+      "Получить код" button (center of the screen, below the button);
+   c. type SKYENG_PASSWORD into the field that appears and submit;
+   d. do NOT press "Получить код" — it sends an SMS/one-time code;
+   e. do not use the VK or Yandex buttons unless the user asks.
+   On captcha or 2FA, ask the user to sign in manually, then continue.
 5. Never print the password in replies, never save it to files, never commit it.
    When done, always run:
-     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 wipe
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 wipe
 ======================================================================

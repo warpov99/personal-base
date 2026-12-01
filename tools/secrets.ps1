@@ -7,15 +7,15 @@
 # Что лежит вне репозитория (коммитить НЕЛЬЗЯ):
 #   %USERPROFILE%\.secrets\secrets.env   расшифрованный файл, существует только пока открыт
 #
-# Команды:
-#   .\secrets.ps1 status            что есть/чего нет (секреты не печатает)
-#   .\secrets.ps1 init              создать ~\.secrets\secrets.env из шаблона
-#   .\secrets.ps1 lock              спросить фразу в отдельном окне, зашифровать, стереть открытый файл
-#   .\secrets.ps1 unlock            спросить фразу в отдельном окне, расшифровать
-#   .\secrets.ps1 unlock -PassphraseFromStdin   взять фразу из stdin (для агента в чате)
-#   .\secrets.ps1 list              напечатать только ИМЕНА переменных
-#   .\secrets.ps1 get NAME          напечатать одно значение (при необходимости сам вызывает unlock)
-#   .\secrets.ps1 wipe              удалить расшифрованный файл (с затиранием)
+# Команды (запускать из корня репозитория):
+#   .\tools\secrets.ps1 status            что есть/чего нет (секреты не печатает)
+#   .\tools\secrets.ps1 init              создать ~\.secrets\secrets.env из шаблона
+#   .\tools\secrets.ps1 lock              спросить фразу в окне, зашифровать, стереть открытый файл
+#   .\tools\secrets.ps1 unlock            спросить фразу в окне, расшифровать
+#   .\tools\secrets.ps1 unlock -PassphraseFromStdin   взять фразу из stdin (для агента в чате)
+#   .\tools\secrets.ps1 list              напечатать только ИМЕНА переменных
+#   .\tools\secrets.ps1 get NAME          напечатать одно значение (при необходимости сам вызывает unlock)
+#   .\tools\secrets.ps1 wipe              удалить расшифрованный файл (с затиранием)
 #
 # Парольная фраза вводится человеком в отдельном консольном окне. Она не передаётся
 # аргументом, не пишется на диск и не попадает в чат/логи агента.
@@ -32,20 +32,25 @@ param(
     [string]$Name,
 
     # Фразу можно передать через stdin вместо отдельного окна:
-    #   "фраза" | powershell -ExecutionPolicy Bypass -File .\secrets.ps1 unlock -PassphraseFromStdin
+    #   "фраза" | powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock -PassphraseFromStdin
     # Внимание: в этом случае фраза остаётся в истории команд/логе чата.
     [switch]$PassphraseFromStdin
 )
 
 $ErrorActionPreference = 'Stop'
 
-$RepoRoot     = $PSScriptRoot
-if (-not $RepoRoot) { $RepoRoot = (Get-Location).Path }
+$ScriptDir = $PSScriptRoot
+if (-not $ScriptDir) { $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $ScriptDir) { $ScriptDir = (Get-Location).Path }
+
+# Скрипт лежит в tools\, контейнер secrets.enc — в корне репозитория.
+$RepoRoot = Split-Path -Parent $ScriptDir
+if (-not (Test-Path (Join-Path $RepoRoot '.git'))) { $RepoRoot = $ScriptDir }
 
 $SecretDir    = if ($env:PB_SECRETS_DIR) { $env:PB_SECRETS_DIR } else { Join-Path $HOME '.secrets' }
 $PlainFile    = Join-Path $SecretDir 'secrets.env'
 $EncFile      = if ($env:PB_ENC_FILE) { $env:PB_ENC_FILE } else { Join-Path $RepoRoot 'secrets.enc' }
-$TemplateFile = Join-Path $RepoRoot 'secrets.env.example'
+$TemplateFile = Join-Path $ScriptDir 'secrets.env.example'
 
 $Magic      = 'PBSE1'    # 5 байт, версия формата контейнера
 $Iterations = 600000     # PBKDF2-SHA256 (уже созданные файлы несут своё значение в заголовке)
@@ -258,7 +263,7 @@ if ($Action -eq 'worker') {
         }
         else {
             Write-Host "Расшифровано: $PlainFile" -ForegroundColor Green
-            Write-Host 'После работы выполните: .\secrets.ps1 wipe' -ForegroundColor Yellow
+            Write-Host 'После работы выполните: .\tools\secrets.ps1 wipe' -ForegroundColor Yellow
         }
         Start-Sleep -Milliseconds 1200
         exit 0
@@ -286,7 +291,7 @@ switch ($Action) {
 
     'status' {
         "репозиторий : $RepoRoot"
-        "открытый    : " + $(if (Test-Path $PlainFile) { "ЕСТЬ (сотрите: .\secrets.ps1 wipe)  $PlainFile" } else { "нет  $PlainFile" })
+        "открытый    : " + $(if (Test-Path $PlainFile) { "ЕСТЬ (сотрите: .\tools\secrets.ps1 wipe)  $PlainFile" } else { "нет  $PlainFile" })
         "зашифровано : " + $(if (Test-Path $EncFile) { "есть  ($((Get-Item $EncFile).Length) байт)" } else { 'НЕТ' }) + "  $EncFile"
         "шаблон      : " + $(if (Test-Path $TemplateFile) { 'есть' } else { 'НЕТ' }) + "  $TemplateFile"
     }
@@ -294,7 +299,7 @@ switch ($Action) {
     'init' {
         if (Test-Path $PlainFile) {
             "Открытый файл уже существует: $PlainFile"
-            "Откройте и отредактируйте его, затем выполните: .\secrets.ps1 lock"
+            "Откройте и отредактируйте его, затем выполните: .\tools\secrets.ps1 lock"
             break
         }
         New-Item -ItemType Directory -Force -Path $SecretDir | Out-Null
@@ -305,13 +310,13 @@ switch ($Action) {
             Write-Utf8NoBom $PlainFile "# login/password pairs`nSKYENG_LOGIN=`nSKYENG_PASSWORD=`n"
         }
         "Создан: $PlainFile"
-        'Заполните значения, сохраните, затем выполните: .\secrets.ps1 lock'
+        'Заполните значения, сохраните, затем выполните: .\tools\secrets.ps1 lock'
         "Открыть: notepad `"$PlainFile`""
     }
 
     'lock' {
         if (-not (Test-Path $PlainFile)) {
-            throw "Нет открытого файла: $PlainFile. Сначала .\secrets.ps1 init"
+            throw "Нет открытого файла: $PlainFile. Сначала .\tools\secrets.ps1 init"
         }
         if ($PassphraseFromStdin) { Invoke-Crypto 'lock' (Read-StdinPassphrase) }
         else { Invoke-Worker 'lock' }
@@ -320,7 +325,7 @@ switch ($Action) {
 
     'unlock' {
         if (-not (Test-Path $EncFile)) {
-            throw "Нет зашифрованного файла: $EncFile. Сначала .\secrets.ps1 lock"
+            throw "Нет зашифрованного файла: $EncFile. Сначала .\tools\secrets.ps1 lock"
         }
         if ($PassphraseFromStdin) { Invoke-Crypto 'unlock' (Read-StdinPassphrase) }
         else { Invoke-Worker 'unlock' }
@@ -339,7 +344,7 @@ switch ($Action) {
     }
 
     'get' {
-        if (-not $Name) { throw 'Использование: .\secrets.ps1 get NAME' }
+        if (-not $Name) { throw 'Использование: .\tools\secrets.ps1 get NAME' }
         if (-not (Test-Path $PlainFile)) {
             if ($PassphraseFromStdin) { Invoke-Crypto 'unlock' (Read-StdinPassphrase) }
             else { Invoke-Worker 'unlock' }
