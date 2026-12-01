@@ -3,17 +3,15 @@
      (читать первым, если пользователь дал только ссылку на репозиторий)
 ======================================================================
 EN TL;DR
-This is a personal stash of useful things (prompts, notes, scripts) — not a
-single-topic repo. Clone it, read README.md for the catalog, then open whatever
-matches the user's request. If the user gave only the link and no task, ask or
-show the catalog. If a login is needed, take the passphrase from the user
-(chat or popup), unlock the secrets store, use the values, and wipe at the end.
+This repo holds prompts, notes and scripts for AI work. Clone it, read README.md
+for the catalog, then open whatever matches the user's request. If the user gave
+only the link and no task, ask or show the catalog. If a login is needed, take
+the passphrase from the user (chat or popup), unlock the secrets store, use the
+values, and wipe at the end.
 
 ЧТО ЭТО
 -------
-Личное хранилище полезного, что владелец делает с ИИ: промты под задачи,
-заметки и справки, скрипты. Репозиторий пополняется — не затачивай его под
-одну тему. Всегда опирайся на актуальный каталог.
+Хранилище промтов, заметок и скриптов. Каталог — README.md.
 
 ПЕРВЫЕ ДЕЙСТВИЯ (обязательно)
 -----------------------------

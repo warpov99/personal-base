@@ -1,23 +1,8 @@
 # Personal base
 
-![status](https://img.shields.io/badge/status-live-brightgreen)
-![kind](https://img.shields.io/badge/kind-personal%20stash-blueviolet)
-![secrets](https://img.shields.io/badge/secrets-encrypted-blue)
-![platform](https://img.shields.io/badge/platform-Windows%20%7C%20PowerShell-lightgrey)
+Промты, заметки и скрипты для работы с ИИ.
 
-Личное хранилище полезного: промты, заметки, скрипты и всё, что я делаю с ИИ.
-Не про одну тему — пополняется по мере надобности.
-
-Достаточно дать ИИ ссылку:
-
-```
-https://github.com/warpov99/personal-base
-```
-
-Он прочитает `README.md` и `AGENTS.md`, найдёт нужное по каталогу, а если
-понадобится вход — откроет зашифрованное хранилище.
-
----
+Репозиторий: https://github.com/warpov99/personal-base
 
 ## Каталог
 
@@ -34,7 +19,7 @@ https://github.com/warpov99/personal-base
 | Файл | О чём |
 |------|-------|
 | [docs/pc-hardware.md](docs/pc-hardware.md) | характеристики ПК, температуры, апгрейд |
-| [docs/secrets.md](docs/secrets.md) | как устроено хранилище паролей |
+| [docs/secrets.md](docs/secrets.md) | хранилище паролей |
 
 ### Скрипты
 
@@ -43,24 +28,14 @@ https://github.com/warpov99/personal-base
 | [tools/secrets.ps1](tools/secrets.ps1) | шифрование и расшифровка паролей |
 | [tools/secrets.env.example](tools/secrets.env.example) | шаблон имён переменных |
 
-## Как пользоваться
+## Добавить новое
 
-1. Дать ИИ ссылку на репозиторий — или открыть нужный файл самому.
-2. Агент читает `README.md` и `AGENTS.md`, берёт подходящий файл из каталога.
-3. Если задача требует входа на сайт — агент открывает `secrets.enc`
-   по вашей парольной фразе, берёт логин и пароль, а в конце стирает
-   расшифрованный файл.
-
-## Как добавить новое
-
-- **Промт** → `prompts/<тема>/`
-- **Заметку или справку** → `docs/`
-- **Скрипт** → `tools/`
-- Добавить строку в «Каталог» выше, чтобы ИИ сразу видел, что где лежит.
+- Промт → `prompts/<тема>/`
+- Заметка → `docs/`
+- Скрипт → `tools/`
+- Строка в каталог выше.
 
 ## Секреты
-
-Пароли в файлах и в git в открытом виде не лежат.
 
 | Что | Где | В git |
 |-----|-----|-------|
@@ -68,13 +43,7 @@ https://github.com/warpov99/personal-base
 | `tools/secrets.env.example` | репозиторий | да, только имена переменных |
 | `secrets.env` | `%USERPROFILE%\.secrets\` | нет |
 
-Шифрование: **PBKDF2-HMAC-SHA256** (600 000 итераций) + **AES-256-CBC** +
-**HMAC-SHA256**. Внешние утилиты не нужны — только PowerShell.
-
-> ⚠️ Репозиторий публичный, поэтому `secrets.enc` может скачать кто угодно и
-> подбирать фразу офлайн. Фраза должна быть длинной: лучше 4+ случайных слова.
-
-Основные команды (из корня репозитория):
+PBKDF2-HMAC-SHA256 (600 000 итераций) + AES-256-CBC + HMAC-SHA256, только PowerShell.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 status
@@ -85,30 +54,23 @@ powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 wipe
 
 Подробно: [docs/secrets.md](docs/secrets.md).
 
-## Требования
-
-- Windows и PowerShell 5.1 или новее.
-- Git (в Windows-сборке уже есть Git Credential Manager).
-- Ничего больше: ни ключей, ни age/gpg. На новом компьютере достаточно
-  склонировать репозиторий и знать парольную фразу.
-
 ## Структура
 
 ```
 personal-base/
-├─ README.md              каталог всего
-├─ AGENTS.md              как ИИ этим пользоваться
+├─ README.md
+├─ AGENTS.md
 ├─ CONTRIBUTORS.md
-├─ secrets.enc            зашифрованные пароли
-├─ prompts/               промты под задачи
-│  ├─ 00-start-here.txt   протокол запуска
+├─ secrets.enc
+├─ prompts/
+│  ├─ 00-start-here.txt
 │  └─ work/
 │     ├─ 01-math-trainer-skyeng.txt
 │     └─ 02-english-trainings-skyeng.txt
-├─ docs/                  заметки и справки
+├─ docs/
 │  ├─ secrets.md
 │  └─ pc-hardware.md
-└─ tools/                 скрипты
+└─ tools/
    ├─ secrets.ps1
    └─ secrets.env.example
 ```
