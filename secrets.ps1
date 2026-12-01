@@ -48,7 +48,7 @@ $EncFile      = if ($env:PB_ENC_FILE) { $env:PB_ENC_FILE } else { Join-Path $Rep
 $TemplateFile = Join-Path $RepoRoot 'secrets.env.example'
 
 $Magic      = 'PBSE1'    # 5 байт, версия формата контейнера
-$Iterations = 200000     # PBKDF2-SHA256
+$Iterations = 600000     # PBKDF2-SHA256 (уже созданные файлы несут своё значение в заголовке)
 $KeyBytes   = 64         # 32 байта AES + 32 байта HMAC
 
 # ---------------------------------------------------------------- утилиты
