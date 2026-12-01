@@ -6,6 +6,14 @@
 
 ## Каталог
 
+### Проекты
+
+| Папка | Для чего |
+|------|----------|
+| [projects/xiaomi-mi-router-4a-vpn/](projects/xiaomi-mi-router-4a-vpn/) | отдельный проект безопасной диагностики и настройки VPN на Xiaomi Mi Router 4A; инструкции для OpenCode и Claude Code, состояние, план и передача работы |
+
+Для каждого нового самостоятельного проекта создавай отдельную папку внутри `projects/<project-name>/`. Не смешивай его материалы с другими проектами. Добавляй ссылку на папку в этот каталог.
+
 ### Промты
 
 | Файл | Для чего |
@@ -17,7 +25,7 @@
 ### Заметки и справки
 
 | Файл | О чём |
-|------|-------|
+|-------|-------|
 | [docs/pc-hardware.md](docs/pc-hardware.md) | характеристики ПК, температуры, апгрейд |
 | [docs/secrets.md](docs/secrets.md) | хранилище паролей |
 
@@ -30,10 +38,11 @@
 
 ## Добавить новое
 
+- Проект → `projects/<project-name>/` (собственные README, инструкции, STATE/PLAN и HANDOFF при необходимости).
 - Промт → `prompts/<тема>/`
 - Заметка → `docs/`
 - Скрипт → `tools/`
-- Строка в каталог выше.
+- Добавь строку в каталог выше.
 
 ## Секреты
 
@@ -63,6 +72,16 @@ personal-base/
 ├─ AGENTS.md
 ├─ CONTRIBUTORS.md
 ├─ secrets.enc
+├─ projects/
+│  └─ xiaomi-mi-router-4a-vpn/
+│     ├─ README.md
+│     ├─ AGENTS.md
+│     ├─ CLAUDE.md
+│     ├─ STATE.md
+│     ├─ PLAN.md
+│     ├─ SAFETY.md
+│     ├─ DECISIONS.md
+│     └─ HANDOFF.md
 ├─ prompts/
 │  ├─ 00-start-here.txt
 │  └─ work/
