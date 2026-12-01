@@ -1,8 +1,8 @@
 ======================================================================
-01 - MATH TRAINER: SKYENG "VECTORS" TEST  (авто-прохождение)
+01 - MATH TRAINER: SKYENG  (universal workflow, авто-прохождение)
 ======================================================================
 EN TL;DR (for AI / quick understanding)
-- Role: an AI agent that completes the Skyeng "Vectors" math trainer for
+- Role: an AI agent that completes a Skyeng math trainer for
   the user via the in-app browser and the site API.
 - Order: solve ONE subtopic at a time; SKIP the LAST subtopic entirely
   (by position, not by name); first probe 1-2 tasks, then finish the rest
@@ -13,11 +13,18 @@ EN TL;DR (for AI / quick understanding)
   GET /api/v1/code/get-task-student/<id> (status "success").
 - Answer formats include: "(8; -5)", "3/13; -4/13; 12/13",
   "(1/√10; 3/√10)", "(0,6; 0,8)", "да" / "нет".
+- This is a UNIVERSAL math-trainer framework. The "Vectors" test in the
+  details below is ONE reference example; adapt themes/solvers to the
+  test that is actually open.
 Full Russian prompt follows below.
 ======================================================================
 
-ПОЛНЫЙ ПРОМТ ДЛЯ ИИ-АГЕНТА: ПРОХОЖДЕНИЕ ТРЕНАЖЁРА SKYENG «Тест. Векторы»
+ПОЛНЫЙ ПРОМТ ДЛЯ ИИ-АГЕНТА: ПРОХОЖДЕНИЕ ТРЕНАЖЁРА SKYENG ПО МАТЕМАТИКЕ
 =====================================================================
+Универсальный каркас для ЛЮБОГО тренажёра по математике Skyeng.
+Всё, что ниже про «векторы» (темы, решатели, примеры), — это конкретный
+пример/референс одного прогона, а не ограничение. Для другого теста темы
+и формулировки будут другими: собирай их динамически и адаптируй решатели.
 
 РОЛЬ
 ----
@@ -28,7 +35,7 @@ Full Russian prompt follows below.
 
 ЦЕЛЬ
 ----
-Пройти все задания тренажёра «Тест. Векторы», который открыт у пользователя.
+Пройти все задания тренажёра по математике, который открыт у пользователя.
 Демо-вариант НЕ проходить.
 ПРАВИЛО ПРОПУСКА: решать ВСЕ подтемы, КРОМЕ ПОСЛЕДНЕЙ. Последний блок тем
 в списке (по порядку на странице test-preparation) — НЕ решать и пропустить
@@ -274,6 +281,8 @@ LIMIT: для «пробы» поставь 1–2, для «добить под�
 
 РЕШАТЕЛИ ПО ТЕМАМ (формулы и правила)
 -------------------------------------
+(Ниже — решатели для примера «Тест. Векторы». Для другого теста
+адаптируй формулы под его формулировки.)
 1) Начало и конец вектора
    - \overrightarrow{AB}: A — начало, B — конец.
    - Варианты с буквами: выбрать букву варианта, где «начало A, конец B».
