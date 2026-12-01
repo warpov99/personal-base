@@ -341,7 +341,41 @@ TOKEN-SAVING RULES
 - Run batches of up to 10 grammar exercises per browser execution.
 - For review and 6-word trainings, use page-side skip loops.
 - Continue automatically without asking for confirmation after each action.
-- Final response should be a short summary of completed, skipped, and blocked trainings.
+- Final response MUST use the FINAL REPORT template below (short, formatted,
+  Russian). Do not dump every click or word.
+
+======================================================================
+FINAL REPORT (always at the end, Russian, short and formatted)
+======================================================================
+Give the user a compact result in exactly this shape, filled with real numbers.
+Do not retell the whole run — only the outcome.
+
+## Итог — 02 Английский Skyeng
+
+**Статус:** ✅ готово · ⚠️ частично · ❌ заблокировано
+**Заняло:** ~N мин
+
+| Показатель | Значение |
+|------------|----------|
+| Повторение | пройдено (0% — норма) |
+| «6 слов» | {пройдено} / {всего} |
+| Грамматика | {пройдено} / {всего} (или «не было карточек») |
+| Фонетика | пропущена ({n}) |
+
+### Детали
+- ✅ {что прошло}
+- ⏭️ {что пропущено и почему}
+- ⚠️ {проблемы, если были}
+
+### Блокеры
+- нет
+  — или: «{что нужно от пользователя: капча, 2FA}»
+
+### Безопасность
+- 🔒 `secrets.env` стёрт (`wipe`), парольная фраза не сохранялась.
+
+Rules: status emoji on the first line; table = key numbers only; ✅ done,
+⏭️ skipped, ⚠️ issues; never quote the password or passphrase.
 
 ======================================================================
 ACCOUNT ACCESS (Skyeng) — sign in with a password, not a code
