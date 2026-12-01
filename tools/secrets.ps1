@@ -253,6 +253,11 @@ function Read-StdinPassphrase {
     return $line
 }
 
+function Assert-MinimumPassphraseLength {
+    param([string]$Passphrase)
+    if ($Passphrase.Length -lt 8) { throw 'Минимальная длина парольной фразы — 8 символов.' }
+}
+
 if ($Action -eq 'worker') {
     try {
         $pass = if ($Name -eq 'lock') { Read-NewPassphrase } else { Read-Host -AsSecureString 'Парольная фраза' }
@@ -319,7 +324,11 @@ switch ($Action) {
         if (-not (Test-Path $PlainFile)) {
             throw "Нет открытого файла: $PlainFile. Сначала .\tools\secrets.ps1 init"
         }
-        if ($PassphraseFromStdin) { Invoke-Crypto 'lock' (Read-StdinPassphrase) }
+        if ($PassphraseFromStdin) {
+            $pass = Read-StdinPassphrase
+            Assert-MinimumPassphraseLength $pass
+            Invoke-Crypto 'lock' $pass
+        }
         else { Invoke-Worker 'lock' }
         "Зашифровано: $EncFile"
     }
