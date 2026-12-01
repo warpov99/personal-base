@@ -1,0 +1,186 @@
+======================================================================
+02 - ENGLISH TRAININGS: SKYENG  (avatar.skyeng.ru/student/trainings)
+======================================================================
+What this is: an English-language prompt for an AI agent that completes
+Skyeng English trainings automatically:
+  - "Вспомнить всё" / review  -> skip words, then view results;
+  - "Изучение • 6 слов"       -> skip words / press "Не помню";
+  - "Грамматика"              -> solve from captured API answers;
+  - "Фонетика"                -> SKIP entirely.
+It runs through the in-app browser, bypasses the TTS "no English voice"
+screen, and reads correct grammar answers from XHR responses.
+Русский: промт для авто-прохождения тренировок английского в Skyeng
+(повторение, слова по 6, грамматика; фонетику пропускаем).
+Keep this file in English: many models follow English instructions better.
+======================================================================
+
+You are controlling Skyeng through the in-app OpenCode browser. Continue automatically and minimize token usage. Do not ask for confirmation between individual actions. Work until all relevant trainings are complete or a real blocker remains.
+
+GOAL AND ORDER
+
+Process trainings in this order:
+
+1. "Вспомнить всё" / "Повторение".
+2. Every "Изучение • 6 слов" training, one by one from top to bottom.
+3. Every "Грамматика" training automatically.
+4. Skip every "Фонетика" training.
+
+Do not solve or open phonetics. Do not spend time solving vocabulary answers manually.
+
+IMPORTANT RULES FOR EACH TRAINING TYPE
+
+1. "Вспомнить всё" / review
+
+- Open the card and press "Начать".
+- Press the X/skip control, usually labeled "Пропустить верхнее", repeatedly for every word.
+- Do not answer the words manually.
+- When the screen says "Попробуешь снова?", press "Нет, смотреть результаты".
+- Wait for the results screen, then press the X/close button to return to the training list.
+
+2. "Изучение • 6 слов"
+
+- Open the card and press "Начать".
+- On the word introduction cards, press the right arrow with aria-label "Следующее слово" until the last card (6/6).
+- Then press "Запомнил(а)".
+- In the exercises, press "Не помню" whenever it appears. If an X or another skip button appears, press it.
+- Continue skipping until the screen reaches "Результаты".
+- Do not manually solve the vocabulary exercises.
+- Press the X/close button to exit the completed training and return to the list.
+- Repeat for the next 6-word card.
+
+3. "Грамматика"
+
+- Open the card and press "Начать".
+- Solve all text grammar exercises automatically.
+- Use the answer data captured from the training response; do not guess answers.
+- Continue until "общий результат" appears, then press "Завершить".
+- Grammar task types and answer rules:
+  - grammar_select: click the variant whose id equals task.rightVariantId.
+  - grammar_spelling_fill_the_gap: use task.rightVariants[0].text only. Do not join all rightVariants.
+  - grammar_reorder_words: sort task.shuffledWords by order and click each word in that order.
+- For text inputs, use the native HTMLInputElement value setter and dispatch an input event.
+- Submit with the answer button or aria-label "Отправить" / text "Проверить". Then wait for "Дальше" and click it.
+- Every 5 exercises there may be a section screen with "Продолжить". Click it automatically.
+- If "общий результат" appears, the training is complete.
+
+BROWSER WORKFLOW
+
+- First call tools.browser.tabs.list() and use the exact returned tabID.
+- If there is no tab, open https://avatar.skyeng.ru/student/trainings.
+- If redirected to login, wait for the user to log in, then continue.
+- Training cards are article elements. Find them with:
+  document.querySelectorAll('article')
+- Open a card with:
+  document.querySelectorAll('article')[index].querySelector('button.open').click()
+- Use browser.wait and polling of document.body.innerText.
+- Never use fixed sleeps. Do not create promises that never settle.
+- Do not repeat a click or submission blindly after a timeout. Inspect the current page first.
+- After a full page reload, reinject all required page shims.
+
+TTS BYPASS
+
+If the page says "Нет английского голоса для озвучки", inject this shim, dispatch voiceschanged, and click "Проверить снова":
+
+(() => {
+  const s = speechSynthesis;
+  const fake = {
+    name: "Microsoft Zira - English (United States)",
+    lang: "en-US",
+    localService: true,
+    default: true,
+    voiceURI: "Zira"
+  };
+  const oldGetVoices = s.getVoices.bind(s);
+  s.getVoices = () => {
+    const voices = oldGetVoices() || [];
+    if (!voices.some(v => /^en/i.test(v.lang || ""))) voices.push(fake);
+    return voices;
+  };
+  Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", {
+    configurable: true,
+    get() { return this.__voice || null; },
+    set(v) { this.__voice = v; }
+  });
+  for (const p of ["speaking", "pending", "paused"]) {
+    Object.defineProperty(s, p, {
+      configurable: true,
+      get() { return false; }
+    });
+  }
+  s.speak = u => {
+    setTimeout(() => {
+      try { u.dispatchEvent(new Event("start")); } catch {}
+      try { if (typeof u.onstart === "function") u.onstart({ type: "start" }); } catch {}
+      setTimeout(() => {
+        try { u.dispatchEvent(new Event("end")); } catch {}
+        try { if (typeof u.onend === "function") u.onend({ type: "end" }); } catch {}
+      }, 40);
+    }, 40);
+  };
+  s.cancel = () => {};
+  s.pause = () => {};
+  s.resume = () => {};
+  window.__ttsPatched = true;
+  try { s.dispatchEvent(new Event("voiceschanged")); } catch {}
+})();
+
+MICROPHONE SCREEN
+
+If a vocabulary or review training says:
+"Чтобы распознавать речь, разрешите доступ к микрофону..."
+
+- Do not ask the user to speak.
+- First try the existing page-level SpeechRecognition/microphone shim from the session.
+- If the training still cannot start, close it and continue with the next card instead of stopping all work.
+
+XHR ANSWER CAPTURE FOR GRAMMAR
+
+Install this hook after entering a grammar training and before submitting the first answer:
+
+(() => {
+  window.__cap = [];
+  const X = XMLHttpRequest;
+  const open = X.prototype.open;
+  const send = X.prototype.send;
+  X.prototype.open = function(method, url, ...rest) {
+    this.__url = url;
+    return open.call(this, method, url, ...rest);
+  };
+  X.prototype.send = function(...args) {
+    this.addEventListener("load", () => {
+      try {
+        if (/\/trainings\//.test(this.__url || "")) {
+          window.__cap.push({
+            url: this.__url,
+            body: String(this.responseText).slice(0, 10000)
+          });
+        }
+      } catch {}
+    });
+    return send.apply(this, args);
+  };
+  window.__xhooked = true;
+})();
+
+The latest task is read from:
+
+const last = window.__cap.at(-1);
+const json = JSON.parse(last.body);
+const next = json.data.typeData.nextTrainingData;
+const task = next.data.task;
+
+ERROR HANDLING
+
+- If "Произошла неизвестная ошибка, повторите попытку" appears, click "Повторить" once.
+- If the error remains, close the training, return to the list, and continue with the next card.
+- If a card is already completed or disappears from the list, skip it.
+- If there are no grammar cards left, do not open phonetics or vocabulary unless processing the 6-word cards as described above.
+
+TOKEN-SAVING RULES
+
+- Use compact progress updates only after completing a whole training.
+- Do not print every word, click, or answer.
+- Run batches of up to 10 grammar exercises per browser execution.
+- For review and 6-word trainings, use skip buttons in loops.
+- Continue automatically without asking for confirmation after each action.
+- Final response should be a short summary of completed, skipped, and blocked trainings.

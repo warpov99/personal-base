@@ -1,0 +1,14 @@
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# temporary files
+*.tmp
+*.bak
+*.log
+
+# secrets (never commit)
+.env
+*.key
+*.pem
