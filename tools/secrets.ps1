@@ -73,7 +73,7 @@ function Get-DerivedKeys {
             $Passphrase, $Salt, $Iter, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
     }
     catch {
-        $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Passphrase, $Salt, $Iter)
+        throw 'PBKDF2-HMAC-SHA256 недоступен. Требуется .NET Framework 4.7.2+ или PowerShell 7.'
     }
     try { return $kdf.GetBytes($KeyBytes) } finally { $kdf.Dispose() }
 }
@@ -224,6 +224,7 @@ function Invoke-Crypto {
     switch ($Mode) {
         'lock' {
             if (-not (Test-Path $PlainFile)) { throw "Нет открытого файла: $PlainFile" }
+            if ($Passphrase.Length -lt 8) { throw 'Минимальная длина парольной фразы — 8 символов.' }
             $plainText = [IO.File]::ReadAllText($PlainFile, [Text.Encoding]::UTF8)
             if (-not $plainText.Trim()) { throw 'Файл секретов пуст.' }
             [byte[]]$blob = Protect-SecretBytes ([Text.Encoding]::UTF8.GetBytes($plainText)) $Passphrase
