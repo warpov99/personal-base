@@ -302,14 +302,27 @@ LIMIT: для «пробы» поставь 1–2, для «добить под�
     const ans = solve(t.desc);
     let status = 'no-answer';
     if (ans) {
+      const readStudent = async () => {
+        const r = await fetch('https://edu-avatar.skyeng.ru/api/v1/code/get-task-student/' + t.id, { credentials: 'include' });
+        return r.json();
+      };
+      const before = (await readStudent()).submissions || [];
+      const beforeCount = before.length;
       await fetch('https://edu-avatar.skyeng.ru/api/v1/code/run', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         credentials: 'include', body: JSON.stringify({ id: t.id, code: ans })
       });
-      const st = await fetch('https://edu-avatar.skyeng.ru/api/v1/code/get-task-student/' + t.id, { credentials: 'include' });
-      const j = await st.json();
-      status = j.submissions[j.submissions.length - 1].status;
-      if (status === 'success') {
+      let submissions = before;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const j = await readStudent();
+        submissions = j.submissions || [];
+        if (submissions.some(s => s.code === ans) || submissions.length > beforeCount) break;
+      }
+      const solved = submissions.some(s => s.status === 'success');
+      status = submissions.find(s => s.code === ans)?.status ||
+        (submissions.length > beforeCount ? submissions[0]?.status : 'pending');
+      if (solved) {
         window.__S[t.id] = true;
         localStorage.setItem('sky_status', JSON.stringify(window.__S));
       }
