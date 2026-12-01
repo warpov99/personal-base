@@ -12,3 +12,5 @@ desktop.ini
 .env
 *.key
 *.pem
+secrets.env
+*.plain
