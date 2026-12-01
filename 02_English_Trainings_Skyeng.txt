@@ -184,3 +184,25 @@ TOKEN-SAVING RULES
 - For review and 6-word trainings, use skip buttons in loops.
 - Continue automatically without asking for confirmation after each action.
 - Final response should be a short summary of completed, skipped, and blocked trainings.
+
+======================================================================
+ACCOUNT ACCESS (Skyeng)
+======================================================================
+Passwords are not stored in this file or in the repo. They live encrypted in
+secrets.enc; the user types the passphrase in a separate console window.
+
+1. Unlock the store (if %USERPROFILE%\.secrets\secrets.env does not exist yet):
+     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 unlock
+   A separate window opens: ask the user to type the passphrase there and wait
+   for the process to finish.
+2. List variable names:
+     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 list
+3. Read values:
+     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_LOGIN
+     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 get SKYENG_PASSWORD
+4. Login happens at id.skyeng.ru. On captcha or 2FA, ask the user to sign in
+   manually, then continue.
+5. Never print the password in replies, never save it to files, never commit it.
+   When done, always run:
+     powershell -ExecutionPolicy Bypass -File .\secrets.ps1 wipe
+======================================================================

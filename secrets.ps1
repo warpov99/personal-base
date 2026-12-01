@@ -1,20 +1,30 @@
-# secrets.ps1 — encrypt / decrypt the personal secrets file with age.
+﻿# secrets.ps1 — хранилище паролей под парольной фразой. Без внешних утилит.
 #
-# Layout:
-#   repo\secrets.age          encrypted file (safe to commit)
-#   repo\age-recipient.txt    public key (safe to commit)
-#   %USERPROFILE%\.secrets\age-key.txt   private key (NEVER commit)
-#   %USERPROFILE%\.secrets\secrets.env   plaintext (NEVER commit)
+# Что лежит в репозитории (коммитить можно):
+#   secrets.enc          зашифрованный контейнер (PBKDF2-HMAC-SHA256 + AES-256-CBC + HMAC-SHA256)
+#   secrets.env.example  шаблон: список имён переменных, без значений
 #
-# Usage:
-#   .\secrets.ps1 status      show what exists (no secrets printed)
-#   .\secrets.ps1 lock        encrypt secrets.env -> secrets.age
-#   .\secrets.ps1 unlock      decrypt secrets.age -> secrets.env
-#   .\secrets.ps1 get NAME    print one variable value (e.g. SKYENG_PASSWORD)
+# Что лежит вне репозитория (коммитить НЕЛЬЗЯ):
+#   %USERPROFILE%\.secrets\secrets.env   расшифрованный файл, существует только пока открыт
+#
+# Команды:
+#   .\secrets.ps1 status            что есть/чего нет (секреты не печатает)
+#   .\secrets.ps1 init              создать ~\.secrets\secrets.env из шаблона
+#   .\secrets.ps1 lock              спросить фразу в отдельном окне, зашифровать, стереть открытый файл
+#   .\secrets.ps1 unlock            спросить фразу в отдельном окне, расшифровать
+#   .\secrets.ps1 list              напечатать только ИМЕНА переменных
+#   .\secrets.ps1 get NAME          напечатать одно значение (при необходимости сам вызывает unlock)
+#   .\secrets.ps1 wipe              удалить расшифрованный файл (с затиранием)
+#
+# Парольная фраза вводится человеком в отдельном консольном окне. Она не передаётся
+# аргументом, не пишется на диск и не попадает в чат/логи агента.
+#
+# Переменные окружения PB_SECRETS_DIR / PB_ENC_FILE — только для автотестов.
 
+[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('status', 'lock', 'unlock', 'get')]
+    [ValidateSet('status', 'init', 'lock', 'unlock', 'list', 'get', 'wipe', 'worker')]
     [string]$Action = 'status',
 
     [Parameter(Position = 1)]
@@ -23,58 +33,292 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$RepoRoot      = $PSScriptRoot
-$PlainFile     = Join-Path $HOME '.secrets\secrets.env'
-$KeyFile       = Join-Path $HOME '.secrets\age-key.txt'
-$EncFile       = Join-Path $RepoRoot 'secrets.age'
-$RecipientFile = Join-Path $RepoRoot 'age-recipient.txt'
+$RepoRoot     = $PSScriptRoot
+if (-not $RepoRoot) { $RepoRoot = (Get-Location).Path }
 
-function Get-AgeExe {
-    $cmd = Get-Command age -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-    $fallback = Join-Path $env:LOCALAPPDATA 'age\age\age.exe'
-    if (Test-Path $fallback) { return $fallback }
-    throw 'age.exe not found. Install age or add it to PATH.'
+$SecretDir    = if ($env:PB_SECRETS_DIR) { $env:PB_SECRETS_DIR } else { Join-Path $HOME '.secrets' }
+$PlainFile    = Join-Path $SecretDir 'secrets.env'
+$EncFile      = if ($env:PB_ENC_FILE) { $env:PB_ENC_FILE } else { Join-Path $RepoRoot 'secrets.enc' }
+$TemplateFile = Join-Path $RepoRoot 'secrets.env.example'
+
+$Magic      = 'PBSE1'    # 5 байт, версия формата контейнера
+$Iterations = 200000     # PBKDF2-SHA256
+$KeyBytes   = 64         # 32 байта AES + 32 байта HMAC
+
+# ---------------------------------------------------------------- утилиты
+
+function ConvertTo-PlainText {
+    param([Security.SecureString]$Secure)
+    if (-not $Secure) { return '' }
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+function Get-DerivedKeys {
+    param([string]$Passphrase, [byte[]]$Salt, [int]$Iter)
+    try {
+        $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes(
+            $Passphrase, $Salt, $Iter, [System.Security.Cryptography.HashAlgorithmName]::SHA256)
+    }
+    catch {
+        $kdf = New-Object System.Security.Cryptography.Rfc2898DeriveBytes($Passphrase, $Salt, $Iter)
+    }
+    try { return $kdf.GetBytes($KeyBytes) } finally { $kdf.Dispose() }
+}
+
+function Protect-SecretBytes {
+    param([byte[]]$Plain, [string]$Passphrase)
+
+    $salt = New-Object byte[] 16
+    $iv   = New-Object byte[] 16
+    $rng  = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($salt); $rng.GetBytes($iv) } finally { $rng.Dispose() }
+
+    $keys = Get-DerivedKeys $Passphrase $salt $Iterations
+    [byte[]]$encKey = $keys[0..31]
+    [byte[]]$macKey = $keys[32..63]
+
+    $aes = [System.Security.Cryptography.Aes]::Create()
+    try {
+        $aes.Mode    = 'CBC'
+        $aes.Padding = 'PKCS7'
+        $aes.Key     = $encKey
+        $aes.IV      = $iv
+        $enc = $aes.CreateEncryptor()
+        try { $ct = $enc.TransformFinalBlock($Plain, 0, $Plain.Length) }
+        finally { $enc.Dispose() }
+    }
+    finally { $aes.Dispose() }
+
+    $ms = New-Object System.IO.MemoryStream
+    $bw = New-Object System.IO.BinaryWriter($ms)
+    try {
+        $bw.Write([Text.Encoding]::ASCII.GetBytes($Magic))
+        $bw.Write($salt)
+        $bw.Write($iv)
+        $bw.Write([int]$Iterations)
+        $bw.Write($ct)
+        $bw.Flush()
+        [byte[]]$body = $ms.ToArray()
+    }
+    finally { $bw.Dispose(); $ms.Dispose() }
+
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (,$macKey)
+    try { [byte[]]$mac = $hmac.ComputeHash($body) } finally { $hmac.Dispose() }
+
+    [byte[]]$result = $body + $mac
+    return $result
+}
+
+function Unprotect-SecretBytes {
+    param([byte[]]$Data, [string]$Passphrase)
+
+    $headerLen = $Magic.Length + 16 + 16 + 4
+    if ($Data.Length -lt $headerLen + 32) { throw 'Файл повреждён: слишком короткий.' }
+
+    $br = New-Object System.IO.BinaryReader((New-Object System.IO.MemoryStream(, $Data)))
+    try {
+        $magic = [Text.Encoding]::ASCII.GetString($br.ReadBytes($Magic.Length))
+        if ($magic -ne $Magic) { throw 'Неизвестный формат файла (ожидался PBSE1).' }
+        [byte[]]$salt = $br.ReadBytes(16)
+        [byte[]]$iv   = $br.ReadBytes(16)
+        $iter         = $br.ReadInt32()
+        if ($iter -lt 10000 -or $iter -gt 5000000) { throw 'Некорректный параметр KDF.' }
+        [byte[]]$ct   = $br.ReadBytes($Data.Length - $headerLen - 32)
+        [byte[]]$mac  = $br.ReadBytes(32)
+    }
+    finally { $br.Dispose() }
+
+    [byte[]]$body = $Data[0..($Data.Length - 33)]
+
+    $keys = Get-DerivedKeys $Passphrase $salt $iter
+    [byte[]]$encKey = $keys[0..31]
+    [byte[]]$macKey = $keys[32..63]
+
+    $hmac = New-Object System.Security.Cryptography.HMACSHA256 -ArgumentList (,$macKey)
+    try { [byte[]]$calc = $hmac.ComputeHash($body) } finally { $hmac.Dispose() }
+
+    $diff = 0
+    for ($i = 0; $i -lt 32; $i++) { $diff = $diff -bor ($mac[$i] -bxor $calc[$i]) }
+    if ($diff -ne 0) { throw 'Неверная парольная фраза или файл повреждён.' }
+
+    $aes = [System.Security.Cryptography.Aes]::Create()
+    try {
+        $aes.Mode    = 'CBC'
+        $aes.Padding = 'PKCS7'
+        $aes.Key     = $encKey
+        $aes.IV      = $iv
+        $dec = $aes.CreateDecryptor()
+        try { return $dec.TransformFinalBlock($ct, 0, $ct.Length) }
+        finally { $dec.Dispose() }
+    }
+    finally { $aes.Dispose() }
+}
+
+function Remove-PlaintextFile {
+    if (-not (Test-Path $PlainFile)) { return $false }
+    $len = (Get-Item $PlainFile).Length
+    try {
+        if ($len -gt 0) {
+            $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+            $buf = New-Object byte[] $len
+            $rng.GetBytes($buf)
+            $rng.Dispose()
+            [IO.File]::WriteAllBytes($PlainFile, $buf)
+        }
+    }
+    catch { }
+    Remove-Item $PlainFile -Force
+    return $true
+}
+
+function Write-Utf8NoBom {
+    param([string]$Path, [string]$Text)
+    [IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Read-VarValue {
+    param([string]$VarName)
+    if ($VarName -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { throw "Недопустимое имя переменной: $VarName" }
+    $line = Get-Content -LiteralPath $PlainFile -Encoding UTF8 |
+        Where-Object { $_ -match "^\s*$([regex]::Escape($VarName))\s*=" } |
+        Select-Object -First 1
+    if (-not $line) { throw "Переменная не найдена: $VarName" }
+    return (($line -split '=', 2)[1]).Trim()
+}
+
+# ---------------------------------------------------------------- worker:
+# Запускается в отдельном окне, чтобы человек сам ввёл фразу.
+
+function Read-NewPassphrase {
+    while ($true) {
+        $p1 = Read-Host -AsSecureString 'Парольная фраза'
+        $p2 = Read-Host -AsSecureString 'Повторите фразу'
+        if ((ConvertTo-PlainText $p1) -cne (ConvertTo-PlainText $p2)) {
+            Write-Host 'Фразы не совпали, попробуйте снова.' -ForegroundColor Yellow
+            continue
+        }
+        if ((ConvertTo-PlainText $p1).Length -lt 8) {
+            Write-Host 'Минимум 8 символов.' -ForegroundColor Yellow
+            continue
+        }
+        return $p1
+    }
+}
+
+if ($Action -eq 'worker') {
+    try {
+        switch ($Name) {
+            'lock' {
+                if (-not (Test-Path $PlainFile)) { throw "Нет открытого файла: $PlainFile" }
+                $pass      = Read-NewPassphrase
+                $plainText = [IO.File]::ReadAllText($PlainFile, [Text.Encoding]::UTF8)
+                if (-not $plainText.Trim()) { throw 'Файл секретов пуст.' }
+                [byte[]]$blob = Protect-SecretBytes ([Text.Encoding]::UTF8.GetBytes($plainText)) (ConvertTo-PlainText $pass)
+                $tmp = "$EncFile.tmp"
+                [IO.File]::WriteAllBytes($tmp, $blob)
+                Move-Item -LiteralPath $tmp -Destination $EncFile -Force
+                Remove-PlaintextFile | Out-Null
+                Write-Host ''
+                Write-Host "Готово: $EncFile ($($blob.Length) байт)" -ForegroundColor Green
+                Write-Host 'Открытый файл стёрт.' -ForegroundColor Green
+            }
+            'unlock' {
+                if (-not (Test-Path $EncFile)) { throw "Нет зашифрованного файла: $EncFile" }
+                [byte[]]$data = [IO.File]::ReadAllBytes($EncFile)
+                $pass = Read-Host -AsSecureString 'Парольная фраза'
+                [byte[]]$plain = Unprotect-SecretBytes $data (ConvertTo-PlainText $pass)
+                New-Item -ItemType Directory -Force -Path $SecretDir | Out-Null
+                Write-Utf8NoBom $PlainFile ([Text.Encoding]::UTF8.GetString($plain))
+                Write-Host ''
+                Write-Host "Расшифровано: $PlainFile" -ForegroundColor Green
+                Write-Host 'После работы выполните: .\secrets.ps1 wipe' -ForegroundColor Yellow
+            }
+            default { throw "Неизвестный режим worker: $Name" }
+        }
+        Start-Sleep -Milliseconds 1200
+        exit 0
+    }
+    catch {
+        Write-Host ''
+        Write-Host "ОШИБКА: $($_.Exception.Message)" -ForegroundColor Red
+        Read-Host 'Enter — закрыть окно' | Out-Null
+        exit 1
+    }
+}
+
+# ---------------------------------------------------------------- CLI
+
+function Invoke-Worker {
+    param([string]$Mode)
+    $exe = Join-Path $PSHOME 'powershell.exe'
+    if (-not (Test-Path $exe)) { $exe = 'powershell.exe' }
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'), 'worker', $Mode)
+    $p = Start-Process -FilePath $exe -ArgumentList $argList -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "Окно с парольной фразой завершилось с ошибкой (код $($p.ExitCode))." }
 }
 
 switch ($Action) {
 
     'status' {
-        "private key : " + $(if (Test-Path $KeyFile)   { 'present' } else { 'MISSING' }) + "  ($KeyFile)"
-        "plaintext   : " + $(if (Test-Path $PlainFile) { 'present' } else { 'absent'  }) + "  ($PlainFile)"
-        "encrypted   : " + $(if (Test-Path $EncFile)   { 'present' } else { 'absent'  }) + "  ($EncFile)"
-        "recipient   : " + $(if (Test-Path $RecipientFile) { (Get-Content $RecipientFile -Raw).Trim() } else { 'MISSING' })
+        "репозиторий : $RepoRoot"
+        "открытый    : " + $(if (Test-Path $PlainFile) { "ЕСТЬ (сотрите: .\secrets.ps1 wipe)  $PlainFile" } else { "нет  $PlainFile" })
+        "зашифровано : " + $(if (Test-Path $EncFile) { "есть  ($((Get-Item $EncFile).Length) байт)" } else { 'НЕТ' }) + "  $EncFile"
+        "шаблон      : " + $(if (Test-Path $TemplateFile) { 'есть' } else { 'НЕТ' }) + "  $TemplateFile"
+    }
+
+    'init' {
+        if (Test-Path $PlainFile) {
+            "Открытый файл уже существует: $PlainFile"
+            "Откройте и отредактируйте его, затем выполните: .\secrets.ps1 lock"
+            break
+        }
+        New-Item -ItemType Directory -Force -Path $SecretDir | Out-Null
+        if (Test-Path $TemplateFile) {
+            Copy-Item -LiteralPath $TemplateFile -Destination $PlainFile -Force
+        }
+        else {
+            Write-Utf8NoBom $PlainFile "# login/password pairs`nSKYENG_LOGIN=`nSKYENG_PASSWORD=`n"
+        }
+        "Создан: $PlainFile"
+        'Заполните значения, сохраните, затем выполните: .\secrets.ps1 lock'
+        "Открыть: notepad `"$PlainFile`""
     }
 
     'lock' {
-        if (-not (Test-Path $PlainFile)) { throw "Plaintext not found: $PlainFile" }
-        if (-not (Test-Path $RecipientFile)) { throw "Recipient not found: $RecipientFile" }
-        $recipient = (Get-Content $RecipientFile -Raw).Trim()
-        $age = Get-AgeExe
-        if (Test-Path $EncFile) { Remove-Item $EncFile -Force }
-        & $age -r $recipient -o $EncFile $PlainFile
-        if ($LASTEXITCODE -ne 0) { throw "age failed with exit code $LASTEXITCODE" }
-        "encrypted -> $EncFile ({0} bytes)" -f (Get-Item $EncFile).Length
+        if (-not (Test-Path $PlainFile)) {
+            throw "Нет открытого файла: $PlainFile. Сначала .\secrets.ps1 init"
+        }
+        Invoke-Worker 'lock'
+        "Зашифровано: $EncFile"
     }
 
     'unlock' {
-        if (-not (Test-Path $EncFile)) { throw "Encrypted file not found: $EncFile" }
-        if (-not (Test-Path $KeyFile)) { throw "Private key not found: $KeyFile" }
-        $age = Get-AgeExe
-        $plain = & $age -d -i $KeyFile $EncFile
-        if ($LASTEXITCODE -ne 0) { throw "age failed with exit code $LASTEXITCODE" }
-        New-Item -ItemType Directory -Force -Path (Split-Path $PlainFile) | Out-Null
-        [IO.File]::WriteAllText($PlainFile, (($plain -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
-        "decrypted -> $PlainFile"
+        if (-not (Test-Path $EncFile)) {
+            throw "Нет зашифрованного файла: $EncFile. Сначала .\secrets.ps1 lock"
+        }
+        Invoke-Worker 'unlock'
+        "Открыто: $PlainFile"
+    }
+
+    'list' {
+        if (-not (Test-Path $PlainFile)) { Invoke-Worker 'unlock' }
+        if (-not (Test-Path $PlainFile)) { throw "Не удалось открыть $PlainFile" }
+        Get-Content -LiteralPath $PlainFile -Encoding UTF8 |
+            Where-Object { $_ -match '^\s*[A-Za-z_][A-Za-z0-9_]*\s*=' } |
+            ForEach-Object { ($_ -split '=', 2)[0].Trim() }
     }
 
     'get' {
-        if (-not $Name) { throw 'Usage: .\secrets.ps1 get NAME' }
-        if (-not (Test-Path $PlainFile)) {
-            & $PSCommandPath unlock | Out-Null
-        }
-        $line = Get-Content $PlainFile | Where-Object { $_ -match "^\s*$([regex]::Escape($Name))\s*=" } | Select-Object -First 1
-        if (-not $line) { throw "Variable not found: $Name" }
-        ($line -split '=', 2)[1].Trim()
+        if (-not $Name) { throw 'Использование: .\secrets.ps1 get NAME' }
+        if (-not (Test-Path $PlainFile)) { Invoke-Worker 'unlock' }
+        if (-not (Test-Path $PlainFile)) { throw "Не удалось открыть $PlainFile" }
+        Read-VarValue $Name
+    }
+
+    'wipe' {
+        if (Remove-PlaintextFile) { "Стёрт: $PlainFile" }
+        else { "Нечего стирать: $PlainFile" }
     }
 }
