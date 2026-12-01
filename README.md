@@ -43,7 +43,8 @@
 | `tools/secrets.env.example` | репозиторий | да, только имена переменных |
 | `secrets.env` | `%USERPROFILE%\.secrets\` | нет |
 
-PBKDF2-HMAC-SHA256 (600 000 итераций) + AES-256-CBC + HMAC-SHA256, только PowerShell.
+PBKDF2-HMAC-SHA256 (600 000 итераций) + AES-256-CBC + HMAC-SHA256.
+`tools/secrets.ps1` работает только в Windows PowerShell 5.1 или PowerShell 7 на Windows.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 status
