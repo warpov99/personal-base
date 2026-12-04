@@ -358,7 +358,6 @@ Exactly this shape, filled with real numbers. Do not retell the run.
 | ✅ {n}× · 0% | ✅ {пройдено} / {всего} | — | ⏭️ {n} |
 
 🚧 {что нужно от пользователя}   ← только если есть блокер
-🔒 `secrets.env` стёрт           ← только если открывал секреты
 
 Rules: status line, one horizontal table, nothing else. «—» = no such cards,
 ⏭️ = skipped, ✅ = done. Never quote the password or passphrase.
