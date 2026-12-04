@@ -3,11 +3,12 @@
      (читать первым, если пользователь дал только ссылку на репозиторий)
 ======================================================================
 EN TL;DR
-This repo holds prompts, notes and scripts for AI work. Clone it, read README.md
-for the catalog, then open whatever matches the user's request. If the user gave
-only the link and no task, ask or show the catalog. If a login is needed, take
-the passphrase from the user (chat or popup), unlock the secrets store, use the
-values, and wipe at the end.
+This repo holds prompts, notes and scripts for AI work. Clone it, read README.md,
+then show the numbered scenario menu and wait for the user to reply with a number.
+Do not start any work before a number is chosen. If a login is needed, unlock the
+secrets store yourself (ask for the passphrase in a popup), verify the values are
+non-empty, sign in yourself, and wipe at the end. Never ask the user to edit
+secrets.env by hand.
 
 ЧТО ЭТО
 -------
@@ -19,9 +20,17 @@ values, and wipe at the end.
      git clone https://github.com/warpov99/personal-base.git
    Если Git просит вход в GitHub — пользователь входит один раз, затем повтори clone.
 2. Прочитай README.md (каталог) и этот файл (00).
-3. Если пользователь ещё не сказал, что нужно — спроси или покажи каталог.
-   Не угадывай задачу по одному слову.
-4. Найди подходящий файл и работай по нему:
+3. Покажи меню и попроси написать ТОЛЬКО номер сценария.
+   Пока номер не выбран — никакой работы, не угадывай задачу.
+
+   | # | Сценарий | Куда идти |
+   |---|----------|-----------|
+   | 1 | Skyeng математика | prompts/work/01-math-trainer-skyeng.txt |
+   | 2 | Skyeng английский | prompts/work/02-english-trainings-skyeng.txt |
+   | 3 | ПК / апгрейд | docs/pc-hardware.md |
+   | 4 | Работа с этим репозиторием / другое | README.md, AGENTS.md |
+
+4. Открой файл выбранного сценария и работай по нему:
      prompts/**  готовые промты под задачи
      docs/**     заметки и справки
      tools/**    скрипты
@@ -32,40 +41,34 @@ values, and wipe at the end.
 время сессии) — найди файлы через glob (prompts/**, docs/**, tools/**) и
 работай по фактическим путям, а не по устаревшему списку.
 
-ЧАСТНЫЕ ЗАДАЧИ (примеры, что уже есть)
--------------------------------------
-- Математика Skyeng:  prompts/work/01-math-trainer-skyeng.txt
-- Английский Skyeng:  prompts/work/02-english-trainings-skyeng.txt
-- Компьютер/апгрейд:  docs/pc-hardware.md   (справка: только читать, не выполнять)
-- Секреты:            docs/secrets.md
-
 СЕКРЕТЫ
 -------
 Пароли лежат зашифрованными в secrets.enc. Парольная фраза есть только у
 пользователя. Скрипт — tools/secrets.ps1, запускать из корня репозитория.
 
-Вариант A — пользователь прислал фразу в чат:
-  'ФРАЗА' | powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock -PassphraseFromStdin
-  (фразу подставь в одинарных кавычках; если в ней есть символ ', удвой его)
+Агент открывает хранилище сам; пользователь файлы руками не правит.
 
-Вариант B — пользователь вводит фразу сам в отдельном окне:
-  powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock
-  Затем скажи: «Введите парольную фразу в открывшемся окне» и дождись конца.
+1. Если открытого файла нет — попроси фразу в отдельном окне:
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock
+   Скажи: «Введите парольную фразу в открывшемся окне» и дождись конца.
+   Если пользователь сам прислал фразу в чат, допустим вариант A:
+     'ФРАЗА' | powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\secrets.ps1 unlock -PassphraseFromStdin
+   (фразу подставь в одинарных кавычках; если в ней есть символ ', удвой его)
+2. Проверь, что открытый файл создан:
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 status
+   В строке «открытый» должно быть «есть».
+3. Проверь значения:
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 list
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_LOGIN
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
+4. Если значения пустые — остановись и сообщи: контейнер пуст или повреждён,
+   нужно пересоздать через lock. Не логинься вслепую и не проси править файл.
+5. Если значения есть — сам заполни форму входа.
+6. В конце обязательно:
+     powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 wipe
 
-Предпочитай вариант, который выбрал пользователь.
-
-Сразу после unlock проверь, что открытый файл создан:
-  powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 status
-В строке «открытый» должно быть «есть».
-
-Дальше:
-  powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 list
-  powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_LOGIN
-  powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
-
-`list` и `get` можно сразу вызывать с -PassphraseFromStdin и фразой в stdin —
-тогда отдельный unlock не нужен:
-  'ФРАЗА' | powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD -PassphraseFromStdin
+Капча или 2FA на сайте — попроси пользователя войти вручную и продолжай.
+Фразу и пароль не цитируй в ответах и не сохраняй в файлы.
 
 ВХОД В SKYENG (если задача про Skyeng)
 --------------------------------------
@@ -107,18 +110,6 @@ Skyeng по умолчанию предлагает вход по коду. Ну
 - Блокеры — «нет» или конкретное действие пользователя.
 - Безопасность — последним пунктом; пароль и фразу НЕ цитировать.
 - Не пересказывать весь ход работы, только результат.
-
-ПРАВИЛА БЕЗОПАСНОСТИ
---------------------
-- Парольную фразу не повторять в ответах и не сохранять в файлы.
-- Пароль не печатать в тексте ответа, не коммитить, не переиспользовать
-  в других командах.
-- Значение из `get` попадает в лог инструмента — это допустимо, но в ответе
-  его не цитируй.
-- Капча или 2FA на сайте — попроси пользователя войти вручную и продолжай.
-- В конце работы обязательно:
-    powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 wipe
-- Не коммитить secrets.env и не менять парольную фразу без ведома пользователя.
 
 ЕСЛИ ЧТО-ТО НЕ РАБОТАЕТ
 -----------------------

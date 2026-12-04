@@ -4,15 +4,12 @@
 
 Репозиторий: https://github.com/warpov99/personal-base
 
+## С чего начать
+
+Сценарии и порядок запуска — в [prompts/00-start-here.txt](prompts/00-start-here.txt).
+Агент показывает меню и ждёт номер сценария.
+
 ## Каталог
-
-### Проекты
-
-| Папка | Для чего |
-|------|----------|
-| [projects/xiaomi-mi-router-4a-vpn/](projects/xiaomi-mi-router-4a-vpn/) | отдельный проект безопасной диагностики и настройки VPN на Xiaomi Mi Router 4A; инструкции для OpenCode и Claude Code, состояние, план и передача работы |
-
-Для каждого нового самостоятельного проекта создавай отдельную папку внутри `projects/<project-name>/`. Не смешивай его материалы с другими проектами. Добавляй ссылку на папку в этот каталог.
 
 ### Промты
 
@@ -62,6 +59,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 get SKYENG_PASSWORD
 powershell -ExecutionPolicy Bypass -File .\tools\secrets.ps1 wipe
 ```
 
+Агент открывает хранилище и вводит пароль сам; файл `secrets.env` руками не правится.
 Подробно: [docs/secrets.md](docs/secrets.md).
 
 ## Структура
@@ -72,16 +70,7 @@ personal-base/
 ├─ AGENTS.md
 ├─ CONTRIBUTORS.md
 ├─ secrets.enc
-├─ projects/
-│  └─ xiaomi-mi-router-4a-vpn/
-│     ├─ README.md
-│     ├─ AGENTS.md
-│     ├─ CLAUDE.md
-│     ├─ STATE.md
-│     ├─ PLAN.md
-│     ├─ SAFETY.md
-│     ├─ DECISIONS.md
-│     └─ HANDOFF.md
+├─ projects/          (отдельные проекты, если появятся)
 ├─ prompts/
 │  ├─ 00-start-here.txt
 │  └─ work/
