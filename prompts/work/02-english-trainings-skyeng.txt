@@ -349,18 +349,17 @@ FINAL REPORT (always at the end, Russian, short and formatted)
 ======================================================================
 Exactly this shape, filled with real numbers. Do not retell the run.
 
-## Английский Skyeng — отчёт
+## ✅ Английский Skyeng — готово
+`~N мин`
 
-**Статус:** ✅ готово · **Время:** ~N мин
-
-| Повторение | «6 слов» | Грамматика | Фонетика |
+| 🔁 Повторение | 📚 «6 слов» | 📐 Грамматика | 🎧 Фонетика |
 |:---:|:---:|:---:|:---:|
-| ✅ {n}× · 0% | ✅ {пройдено} / {всего} | — | ⏭️ {n} |
+| **{n}× · 0%** | **{пройдено} / {всего}** | — | **{n}** ⏭️ |
 
 🚧 {что нужно от пользователя}   ← только если есть блокер
 
-Rules: status line, one horizontal table, nothing else. «—» = no such cards,
-⏭️ = skipped, ✅ = done. Never quote the password or passphrase.
+Rules: status in the title (✅/⚠️/❌), bold numbers, one table, nothing else.
+«—» = no such cards, ⏭️ = skipped. Never quote the password or passphrase.
 
 ======================================================================
 ACCOUNT ACCESS (Skyeng) — sign in with a password, not a code
