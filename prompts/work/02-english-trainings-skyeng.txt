@@ -347,35 +347,25 @@ TOKEN-SAVING RULES
 ======================================================================
 FINAL REPORT (always at the end, Russian, short and formatted)
 ======================================================================
-Give the user a compact result in exactly this shape, filled with real numbers.
-Do not retell the whole run — only the outcome.
+Exactly this shape, filled with real numbers. Do not retell the run.
 
-## Итог — 02 Английский Skyeng
+## ✅ Английский Skyeng — готово
 
-**Статус:** ✅ готово · ⚠️ частично · ❌ заблокировано
-**Заняло:** ~N мин
+`~N мин` · {главное число одной строкой}
 
-| Показатель | Значение |
-|------------|----------|
-| Повторение | пройдено (0% — норма) |
-| «6 слов» | {пройдено} / {всего} |
-| Грамматика | {пройдено} / {всего} (или «не было карточек») |
-| Фонетика | пропущена ({n}) |
+| Что | Итог |
+|-----|------|
+| Повторение | ✅ {n}× (0% — норма) |
+| «6 слов» | ✅ {пройдено} / {всего} |
+| Грамматика | ✅ {пройдено} / {всего} — или: — не было |
+| Фонетика | ⏭️ {n} пропущено |
 
-### Детали
-- ✅ {что прошло}
-- ⏭️ {что пропущено и почему}
-- ⚠️ {проблемы, если были}
+🚧 {что нужно от пользователя}   ← только если есть блокер
+🔒 secrets wiped                  ← только если открывал секреты
 
-### Блокеры
-- нет
-  — или: «{что нужно от пользователя: капча, 2FA}»
-
-### Безопасность
-- 🔒 `secrets.env` стёрт (`wipe`), парольная фраза не сохранялась.
-
-Rules: status emoji on the first line; table = key numbers only; ✅ done,
-⏭️ skipped, ⚠️ issues; never quote the password or passphrase.
+Rules: status emoji in the title; max 5 table rows; no empty sections,
+no «блокеров нет»; ✅ done, ⏭️ skipped with a short reason; never quote
+the password or passphrase.
 
 ======================================================================
 ACCOUNT ACCESS (Skyeng) — sign in with a password, not a code
