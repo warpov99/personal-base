@@ -10,8 +10,9 @@
 |---|----------|-----------|
 | 1 | Skyeng математика | `prompts/work/01-math-trainer-skyeng.txt` |
 | 2 | Skyeng английский | `prompts/work/02-english-trainings-skyeng.txt` |
-| 3 | ПК / апгрейд | `docs/pc-hardware.md` |
-| 4 | Работа с этим репозиторием / другое | `README.md`, `AGENTS.md`, `prompts/00-start-here.txt` |
+| 3 | Skyeng расписание → Google Таблица | `prompts/work/03-schedule-skyeng.txt` |
+| 4 | ПК / апгрейд | `docs/pc-hardware.md` |
+| 5 | Работа с этим репозиторием / другое | `README.md`, `AGENTS.md`, `prompts/00-start-here.txt` |
 
 ## 1. Ориентирование
 

@@ -18,6 +18,7 @@
 | [00 — как начать](prompts/00-start-here.txt) | протокол запуска для ИИ-агента |
 | [01 — математика](prompts/work/01-math-trainer-skyeng.txt) | тренажёр математики Skyeng |
 | [02 — английский](prompts/work/02-english-trainings-skyeng.txt) | тренировки английского Skyeng |
+| [03 — расписание](prompts/work/03-schedule-skyeng.txt) | неделя в Google Таблице из расписания Skyeng |
 
 ### Заметки и справки
 
@@ -75,7 +76,8 @@ personal-base/
 │  ├─ 00-start-here.txt
 │  └─ work/
 │     ├─ 01-math-trainer-skyeng.txt
-│     └─ 02-english-trainings-skyeng.txt
+│     ├─ 02-english-trainings-skyeng.txt
+│     └─ 03-schedule-skyeng.txt
 ├─ docs/
 │  ├─ secrets.md
 │  └─ pc-hardware.md
