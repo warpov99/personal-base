@@ -1,5 +1,5 @@
 ======================================================================
-03 - HOMEWORK UNIVERSAL: домашки по любым темам
+04 - HOMEWORK UNIVERSAL: домашки по любым темам
 ======================================================================
 EN TL;DR
 - Role: an AI agent that completes the user's homework end-to-end.
