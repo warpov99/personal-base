@@ -13,6 +13,7 @@
 | 3 | Skyeng расписание → Google Таблица | `prompts/work/03-schedule-skyeng.txt` |
 | 4 | ПК / апгрейд | `docs/pc-hardware.md` |
 | 5 | Работа с этим репозиторием / другое | `README.md`, `AGENTS.md`, `prompts/00-start-here.txt` |
+| 6 | Домашки по любым темам | `prompts/work/04-homework-universal.txt` |
 
 ## 1. Ориентирование
 

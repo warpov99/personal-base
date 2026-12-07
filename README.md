@@ -19,6 +19,7 @@
 | [01 — математика](prompts/work/01-math-trainer-skyeng.txt) | тренажёр математики Skyeng |
 | [02 — английский](prompts/work/02-english-trainings-skyeng.txt) | тренировки английского Skyeng |
 | [03 — расписание](prompts/work/03-schedule-skyeng.txt) | неделя в Google Таблице из расписания Skyeng |
+| [04 — домашки](prompts/work/04-homework-universal.txt) | универсальный промт под домашки по любым темам |
 
 ### Заметки и справки
 
@@ -77,7 +78,8 @@ personal-base/
 │  └─ work/
 │     ├─ 01-math-trainer-skyeng.txt
 │     ├─ 02-english-trainings-skyeng.txt
-│     └─ 03-schedule-skyeng.txt
+│     ├─ 03-schedule-skyeng.txt
+│     └─ 04-homework-universal.txt
 ├─ docs/
 │  ├─ secrets.md
 │  └─ pc-hardware.md
