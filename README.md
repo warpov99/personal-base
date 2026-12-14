@@ -26,6 +26,7 @@
 | Файл | О чём |
 |-------|-------|
 | [docs/pc-hardware.md](docs/pc-hardware.md) | характеристики ПК, температуры, апгрейд |
+| [docs/case-dashboard-gs.md](docs/case-dashboard-gs.md) | разобранный кейс: дашборд в Google Sheets |
 | [docs/secrets.md](docs/secrets.md) | хранилище паролей |
 
 ### Скрипты
@@ -82,7 +83,8 @@ personal-base/
 │     └─ 04-homework-universal.txt
 ├─ docs/
 │  ├─ secrets.md
-│  └─ pc-hardware.md
+│  ├─ pc-hardware.md
+│  └─ case-dashboard-gs.md
 └─ tools/
    ├─ secrets.ps1
    └─ secrets.env.example
